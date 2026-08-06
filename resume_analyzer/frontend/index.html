@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PIDE's Resume Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark brand-mark--pide">
+        <img src="pide-logo.png" alt="PIDE Logo" class="pide-logo-img">
+      </span>
+      <span class="brand-name">PIDE's Resume<br>Analyzer</span>
+    </div>
+    <nav class="nav">
+      <button class="nav-item is-active" data-nav="dashboard">
+        <span class="nav-dot"></span> Dashboard
+      </button>
+      <button class="nav-item" data-nav="upload">
+        <span class="nav-dot"></span> New Analysis
+      </button>
+      <button class="nav-item" data-nav="about">
+        <span class="nav-dot"></span> How it works
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="engine-tag">Engine · Groq Llama 3.3</span>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <header class="topbar">
+      <div>
+        <h1 id="topbar-title">Dashboard</h1>
+        <p id="topbar-sub">Upload Resume.</p>
+      </div>
+      <div class="topbar-status" id="topbar-status" hidden>
+        <span class="status-dot"></span>
+        <span id="topbar-status-text">Ready</span>
+      </div>
+    </header>
+
+    <!-- Upload panel -->
+    <section class="panel upload-panel" id="upload-panel">
+      <form id="analyze-form">
+        <div class="upload-grid">
+          <div class="field">
+            <label for="resume-file">Resume file</label>
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="resume-file" name="resume" accept=".pdf,.docx,.txt" required>
+              <p id="dropzone-text">Click to choose a PDF, DOCX, or TXT file</p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="job-description">Job description <span class="optional-tag">optional — enables keyword match</span></label>
+            <textarea id="job-description" name="job_description" rows="7"
+              placeholder="Paste the job posting here to score keyword match against a specific role..."></textarea>
+          </div>
+        </div>
+        <button type="submit" id="analyze-btn" class="btn-primary">Run Analysis</button>
+      </form>
+    </section>
+
+    <!-- Loading -->
+    <section class="panel loading-panel" id="loading-panel" hidden>
+      <div class="loader-ring"></div>
+      <p id="loading-text">Parsing resume and scoring against the model...</p>
+    </section>
+
+    <!-- Error -->
+    <section class="panel error-panel" id="error-panel" hidden>
+      <p id="error-message"></p>
+      <button class="btn-secondary" id="error-retry-btn">Try again</button>
+    </section>
+
+    <!-- How it works -->
+    <section class="panel about-panel" id="about-panel" hidden>
+      <div class="panel-head"><h3>How it works</h3></div>
+      <ol class="how-list">
+        <li><strong>Upload</strong> — pick a PDF, DOCX, or TXT resume, and optionally paste a job description.</li>
+        <li><strong>Extract</strong> — the backend pulls plain text out of your file (no formatting, images, or tables).</li>
+        <li><strong>Analyze</strong> — that text is sent to a free Groq-hosted LLM (Llama 3.3) with a structured prompt asking it to score and extract real details from your resume.</li>
+        <li><strong>Score</strong> — you get an overall score plus ATS, experience, education, skills, and readability sub-scores, a skill match chart, a timeline built from your actual work history, red flags, and suggestions.</li>
+        <li><strong>Iterate</strong> — tweak your resume and run it again to see the scores move.</li>
+      </ol>
+      <p class="muted small">Nothing is stored — each analysis is a one-off request to the LLM and the result only lives in this browser tab.</p>
+      <button class="btn-primary" id="about-start-btn">Start a new analysis</button>
+    </section>
+
+    <!-- Dashboard results -->
+    <section id="dashboard" hidden>
+
+      <div class="candidate-header">
+        <div>
+          <h2 id="candidate-name">—</h2>
+          <p id="candidate-title" class="muted"></p>
+        </div>
+        <div class="analysis-tag">
+          <span class="status-dot status-dot--good"></span>
+          Analysis complete
+        </div>
+      </div>
+
+      <div class="top-row">
+
+        <!-- Profile card -->
+        <div class="panel profile-card">
+          <div class="panel-head">
+            <h3>Candidate Profile</h3>
+          </div>
+          <div class="contact-grid">
+            <div class="contact-item">
+              <span class="contact-label">Email</span>
+              <span id="contact-email" class="contact-value">—</span>
+            </div>
+            <div class="contact-item">
+              <span class="contact-label">Phone</span>
+              <span id="contact-phone" class="contact-value">—</span>
+            </div>
+            <div class="contact-item">
+              <span class="contact-label">Location</span>
+              <span id="contact-location" class="contact-value">—</span>
+            </div>
+            <div class="contact-item">
+              <span class="contact-label">LinkedIn</span>
+              <span id="contact-linkedin" class="contact-value">—</span>
+            </div>
+          </div>
+          <div class="top-skills-block">
+            <span class="contact-label">Top skills</span>
+            <div class="tag-row" id="top-skills"></div>
+          </div>
+          <div class="summary-block">
+            <span class="contact-label">Summary</span>
+            <p id="summary-text"></p>
+          </div>
+        </div>
+
+        <!-- Scoring card -->
+        <div class="panel scoring-card">
+          <div class="panel-head">
+            <h3>Resume Scoring</h3>
+          </div>
+          <div class="gauge-row">
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 140 140" class="gauge-svg">
+                <circle cx="70" cy="70" r="60" class="gauge-track"></circle>
+                <circle cx="70" cy="70" r="60" class="gauge-arc" id="gauge-arc"></circle>
+              </svg>
+              <div class="gauge-center">
+                <span id="gauge-value">--</span>
+                <small id="gauge-label">Overall</small>
+              </div>
+            </div>
+            <div class="score-mini-grid">
+              <div class="score-mini">
+                <span class="score-mini-label">ATS Score</span>
+                <span class="score-mini-value" id="score-ats">--</span>
+              </div>
+              <div class="score-mini">
+                <span class="score-mini-label">Experience</span>
+                <span class="score-mini-value" id="score-experience">--</span>
+              </div>
+              <div class="score-mini">
+                <span class="score-mini-label">Education</span>
+                <span class="score-mini-value" id="score-education">--</span>
+              </div>
+              <div class="score-mini">
+                <span class="score-mini-label">Skills</span>
+                <span class="score-mini-value" id="score-skills">--</span>
+              </div>
+              <div class="score-mini">
+                <span class="score-mini-label">Readability</span>
+                <span class="score-mini-value" id="score-readability">--</span>
+              </div>
+              <div class="score-mini" id="score-keyword-box">
+                <span class="score-mini-label">Keyword Match</span>
+                <span class="score-mini-value" id="score-keyword">--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="panel-grid">
+
+        <!-- Skill match -->
+        <div class="panel">
+          <div class="panel-head"><h3>Skill Match</h3></div>
+          <div id="skill-match-chart" class="skill-chart"></div>
+          <div class="legend">
+            <span><i class="dot dot--required"></i>Required</span>
+            <span><i class="dot dot--resume"></i>Demonstrated</span>
+          </div>
+        </div>
+
+        <!-- Experience -->
+        <div class="panel">
+          <div class="panel-head"><h3>Experience Timeline</h3></div>
+          <div id="experience-timeline" class="timeline"></div>
+        </div>
+
+        <!-- Education & certifications -->
+        <div class="panel">
+          <div class="panel-head"><h3>Education &amp; Certifications</h3></div>
+          <div id="education-list" class="edu-list"></div>
+          <div id="certifications-block">
+            <span class="contact-label">Certifications</span>
+            <ul id="certifications-list" class="plain-list"></ul>
+          </div>
+        </div>
+
+        <!-- Red flags & suggestions -->
+        <div class="panel">
+          <div class="panel-head"><h3>Red Flags &amp; Suggestions</h3></div>
+          <div class="sub-block">
+            <span class="contact-label contact-label--flag">Red flags</span>
+            <ul id="red-flags-list" class="plain-list plain-list--flag"></ul>
+          </div>
+          <div class="sub-block">
+            <span class="contact-label">Suggestions</span>
+            <ul id="suggestions-list" class="plain-list"></ul>
+          </div>
+        </div>
+
+        <!-- Keyword analysis -->
+        <div class="panel" id="keyword-panel">
+          <div class="panel-head"><h3>Keyword Analysis</h3></div>
+          <p class="muted small">Heatmap of terms found in the resume — larger and brighter means more prominent.</p>
+          <div class="heatmap" id="keyword-heatmap"></div>
+        </div>
+
+        <!-- Strengths & weaknesses -->
+        <div class="panel">
+          <div class="panel-head"><h3>Strengths &amp; Weaknesses</h3></div>
+          <div class="sub-block">
+            <span class="contact-label contact-label--good">Strengths</span>
+            <ul id="strengths-list" class="plain-list"></ul>
+          </div>
+          <div class="sub-block">
+            <span class="contact-label contact-label--warn">Weaknesses</span>
+            <ul id="weaknesses-list" class="plain-list"></ul>
+          </div>
+        </div>
+
+      </div>
+
+      <button class="btn-secondary" id="analyze-again-btn">Analyze another resume</button>
+
+    </section>
+
+  </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
